@@ -1,30 +1,26 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth; // <- Importante para las rutas de usuarios
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\InsumoController;
+use App\Http\Controllers\ClienteController;
 
-// 1. Activamos las rutas de Login y Registro
 Auth::routes();
 
-// 2. Rutas de tus páginas separadas
 Route::get('/', function () {
     return view('inicio');
-});
+})->name('inicio');
 
-Route::get('/menu', function () {
-    return view('menu');
-});
-
-Route::get('/pos', function () {
-    return view('pos');
-});
-
-// 3. Tu ruta del CRUD de Inventario
-Route::resource('insumos', InsumoController::class);
-
-// 4. Cuando el usuario inicie sesión, Laravel lo manda a /home.
-// Con esto lo redirigimos automáticamente a tu página de inicio.
 Route::get('/home', function () {
-    return redirect('/');
+    return redirect()->route('inicio');
 });
+
+Route::get('/menu', [InsumoController::class, 'mostrarMenu'])->name('menu.index');
+
+Route::get('/pos', [InsumoController::class, 'pos'])->name('pos.index');
+
+
+Route::resource('insumos', InsumoController::class)->names([
+    'index' => 'insumos.index']);
+
+Route::resource('clientes', ClienteController::class);
