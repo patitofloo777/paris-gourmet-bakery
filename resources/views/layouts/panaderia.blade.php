@@ -31,16 +31,14 @@
                 ['url' => route('pos.index'),      'icon' => '💰', 'name' => 'Ventas'],
                 ['url' => route('insumos.index'),  'icon' => '📦', 'name' => 'Inventario'],
                 ['url' => route('menu.index'),     'icon' => '🥐', 'name' => 'Menú'],
-                ['url' => route('clientes.index'), 'icon' => '👤', 'name' => 'Clientes'], // <-- INTEGRADO: Clientes Frecuentes Activo
+                ['url' => route('clientes.index'), 'icon' => '👤', 'name' => 'Clientes'],
+                ['url' => route('encargos.index'), 'icon' => '⌛️', 'name' => 'Encargos']
                 ];
                 @endphp
 
                 @foreach($links as $link)
                 @php
-                // Validamos si la URL actual coincide con el enlace o sub-rutas para marcarlo como activo
                 $isActive = Request::url() == $link['url'] || (str_contains($link['url'], 'clientes') && Request::is('clientes*')) || (str_contains($link['url'], 'insumos') && Request::is('insumos*'));
-
-                // Deshabilitar visualmente los enlaces si en el futuro agregas alguno con '#'
                 $isMuted = $link['url'] == '#';
                 @endphp
 
@@ -63,13 +61,31 @@
                 @endforeach
             </div>
 
-            <div class="mt-4 mb-5">
+            @auth
+            <div class="mt-5 pt-3 border-top text-center" style="border-color: #efe3d0 !important;">
+                <p class="text-secondary mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px; text-transform: uppercase; font-weight: 600;">
+                    Administrador:
+                </p>
+                <h6 class="fw-bold m-0 text-truncate px-2" style="color: #3d342e; font-size: 0.92rem;" title="{{ Auth::user()->name }}">
+                    👤 {{ Auth::user()->name }}
+                </h6>
+            </div>
+            @endauth
+
+            <div class="mt-3 mb-5">
                 <hr style="border-color: #efe3d0 !important; opacity: 1;">
+                
+                {{-- Botón de Cierre de Sesión Seguro --}}
                 <a class="btn btn-outline-danger w-100 rounded-pill fw-bold py-2" href="{{ route('logout') }}"
                    style="border-color: #ea868f; color: #ea868f; font-size: 0.95rem;"
-                   onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
+                   onclick="event.preventDefault(); document.getElementById('logout-sidebar-form').submit();">
                     Cerrar Sesión
                 </a>
+
+                {{-- Formulario POST anidado para evitar conflictos de rutas --}}
+                <form id="logout-sidebar-form" action="{{ route('logout') }}" method="POST" class="d-none">
+                    @csrf
+                </form>
             </div>
         </nav>
 
@@ -82,10 +98,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
-    @csrf
-</form>
 
 </body>
 </html>

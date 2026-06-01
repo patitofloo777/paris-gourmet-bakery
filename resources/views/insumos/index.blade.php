@@ -8,19 +8,12 @@
             <h2 class="fw-bold display-6 mb-1 text-dark" style="font-family: 'Playfair Display', serif; color: #3d342e !important;">
                 📦 Control de Inventario
             </h2>
-            <p class="text-secondary mb-0">Gestión de materia prima y productos. Recuerda que el abastecimiento foráneo se realiza cada dos semanas.</p>
         </div>
         <div>
             <a href="{{ route('insumos.create') }}" class="btn text-white rounded-pill fw-bold px-4 py-2 shadow-sm" style="background-color: #3d342e;">
                 + Agregar Insumo
             </a>
         </div>
-    </div>
-
-    <div class="p-3 rounded-4 mb-4" style="background-color: #faf4eb; border: 1px solid #efe3d0;">
-        <p class="mb-0 font-cuerpo" style="color: #635951;">
-            <span class="fw-bold" style="color: #3d342e;">Nota de Logística:</span> Capacidad de los 2 refrigeradores al 75%. Espacio suficiente para la próxima entrega de postres y lácteos.
-        </p>
     </div>
 
     @if(session('success'))

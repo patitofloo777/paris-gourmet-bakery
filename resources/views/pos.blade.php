@@ -8,14 +8,13 @@
             <h2 class="fw-bold display-6 border-bottom pb-2 text-dark" style="font-family: 'Playfair Display', serif; color: #3d342e !important;">
                 🛒 Punto de Venta
             </h2>
-            <p class="text-secondary mt-2 mb-0">Sistema dinámico con cálculo de IVA (16%)</p>
         </div>
     </div>
 
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-                <div class="card-header text-white py-3 fw-bold" style="background-color: #3d342e;">
+                <div class="card-header text-white py-3 fw-bold text-uppercase" id="header-ticket" style="background-color: #3d342e;">
                     TICKET ACTUAL
                 </div>
                 <div class="card-body p-0">
@@ -60,6 +59,17 @@
                     <a href="{{ route('menu.index') }}" class="btn text-dark rounded-pill fw-bold shadow-sm py-2" style="background-color: #bda286; color: #ffffff !important;">
                         + Menú de Productos
                     </a>
+                </div>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label small fw-bold text-uppercase text-secondary m-0">TIPO DE VENTA</label>
+                        <a href="{{ route('clientes.create') }}" class="small text-decoration-none fw-bold" style="color: #bda286;">+ Nuevo</a>
+                    </div>
+                    <select class="form-select rounded-pill border-secondary-subtle py-2" id="select-cliente-frecuente" style="font-size: 0.95rem; color: #3d342e;" onchange="evaluarTipoVenta(this.value)">
+                        <option value="">Venta al Público General</option>
+                        <option value="BUSCAR_CLIENTE">Cliente frecuente</option>
+                    </select>
                 </div>
 
                 <div class="p-3 rounded-4 mb-4" style="background-color: #faf4eb; border: 1px solid #efe3d0;">
@@ -131,6 +141,8 @@
 
 <script>
     let totalMontoVenta = 0;
+    let clienteAsociadoId = null;
+    let clienteAsociadoNombre = "Público General";
 
     const nombreVendedor = "{{ Auth::user()->name ?? 'Cajero Administrador' }}";
     const direccionPanaderia = "Tulipanes #39, Rincon Villa del Valle, Valle de Bravo, Estado de México";
@@ -138,6 +150,114 @@
     document.addEventListener("DOMContentLoaded", () => {
         renderizarTicket();
     });
+
+    function normalizarTexto(texto) {
+        if (!texto) return "";
+        return String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, ' ');
+    }
+
+    function resetearUICliente() {
+        clienteAsociadoId = null;
+        clienteAsociadoNombre = "Público General";
+        
+        const select = document.getElementById('select-cliente-frecuente');
+        select.innerHTML = `
+            <option value="" selected>Venta al Público General</option>
+            <option value="BUSCAR_CLIENTE">Cliente frecuente</option>
+        `;
+        document.getElementById('header-ticket').innerText = 'TICKET ACTUAL';
+    }
+
+    function evaluarTipoVenta(valor) {
+        if (valor === "BUSCAR_CLIENTE") {
+            preguntarPorClienteFrecuente();
+        } else {
+            resetearUICliente();
+        }
+    }
+
+    function preguntarPorClienteFrecuente() {
+        Swal.fire({
+            title: 'Buscar Cliente Frecuente',
+            input: 'text',
+            inputLabel: 'Introduce el nombre completo del cliente:',
+            inputPlaceholder: 'Ej. Juan Pérez',
+            showCancelButton: true,
+            confirmButtonColor: '#3d342e',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Validar',
+            cancelButtonText: 'Regresar',
+            inputValidator: (value) => {
+                if (!value) {
+                    return 'Es obligatorio ingresar un nombre para ejecutar la búsqueda.';
+                }
+            }
+        }).then((inputResult) => {
+            if (inputResult.isConfirmed) {
+                const nombreBuscar = normalizarTexto(inputResult.value);
+
+                // 🟢 LLAMADA CORREGIDA A LA NUEVA RUTA API SEGURA
+                fetch("/api-pos/clientes")
+                    .then(async res => {
+                        if (!res.ok) {
+                            const errorText = await res.text();
+                            throw new Error(errorText);
+                        }
+                        return res.json();
+                    })
+                    .then(clientes => {
+                        const encontrado = clientes.find(c => normalizarTexto(c.nombre) === nombreBuscar);
+
+                        if (encontrado) {
+                            clienteAsociadoId = encontrado.id;
+                            clienteAsociadoNombre = encontrado.nombre; 
+
+                            const select = document.getElementById('select-cliente-frecuente');
+                            select.innerHTML = `
+                                <option value="${encontrado.id}" selected>⭐ Cliente: ${clienteAsociadoNombre}</option>
+                                <option value="">Venta al Público General</option>
+                                <option value="BUSCAR_CLIENTE">Cambiar Cliente frecuente</option>
+                            `;
+
+                            // Se anida el nombre del cliente en la cabecera del ticket
+                            document.getElementById('header-ticket').innerText = `TICKET ACTUAL - (${clienteAsociadoNombre})`;
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: '¡Cliente Validado!',
+                                text: `El registro de "${clienteAsociadoNombre}" fue localizado con éxito.`,
+                                confirmButtonColor: '#3d342e'
+                            });
+                        } else {
+                            resetearUICliente();
+
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Cliente No Encontrado',
+                                html: `<p class="mb-3">El cliente <strong>"${inputResult.value}"</strong> no está registrado en la base de datos.</p>
+                                       <p class="small text-muted mb-0">¿Deseas darlo de alta en la sección de clientes?</p>`,
+                                showCancelButton: true,
+                                confirmButtonColor: '#bda286',
+                                cancelButtonColor: '#6c757d',
+                                confirmButtonText: '👤 Registrar Cliente',
+                                cancelButtonText: 'Volver a Caja'
+                            }).then((redirResult) => {
+                                if (redirResult.isConfirmed) {
+                                    window.location.href = "{{ route('clientes.create') }}";
+                                }
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        console.error("Fallo brutal en la DB:", err);
+                        resetearUICliente();
+                        Swal.fire('Error del Servidor', 'Abre la consola (Click derecho -> Inspeccionar -> Console) para ver la traza.', 'error');
+                    });
+            } else {
+                resetearUICliente();
+            }
+        });
+    }
 
     function obtenerCarrito() {
         const datos = localStorage.getItem('ticket_pos');
@@ -235,10 +355,14 @@
             Swal.fire({ icon: "warning", title: "Ticket vacío", text: "Agrega productos desde el menú antes de proceder al cobro.", confirmButtonColor: '#bda286' });
             return;
         }
+        abrirOpcionesDePago();
+    }
 
+    function abrirOpcionesDePago() {
         Swal.fire({
             title: 'Procesar Cobro de Caja',
-            text: `Monto total del ticket (con IVA): $${totalMontoVenta.toFixed(2)}`,
+            html: `Total: <span class="text-success fw-bold">$${totalMontoVenta.toFixed(2)}</span><br>
+                   <span class="small text-muted">Asignado a: <strong>${clienteAsociadoNombre}</strong></span>`,
             icon: 'info',
             showCancelButton: true,
             showDenyButton: true,
@@ -259,61 +383,76 @@
         });
     }
 
-    // GENERADOR DE TICKET CON TIPOGRAFÍAS DE TU SISTEMA Y LA COLORIMETRÍA LATTE UNIFICADA
     function generarContenidoTicketHTML(metodoPago, desgloseEfectivoHTML = '') {
         const articulos = obtenerCarrito();
         const subtotal = articulos.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
         const iva = subtotal * 0.16;
-
         const ahora = new Date();
-        const fechaHoraHTML = ahora.toLocaleDateString('es-MX') + ' ' + ahora.toLocaleTimeString('es-MX');
 
         let articulosHTML = '';
         articulos.forEach(item => {
             articulosHTML += `
-                <div class="d-flex justify-content-between mb-1" style="color: #3d342e;">
-                    <span class="text-truncate" style="max-width: 70%; font-size: 0.9rem;">${item.cantidad}x ${item.nombre}</span>
-                    <span class="fw-bold" style="font-size: 0.9rem; color: #3d342e;">$${(item.precio * item.cantidad).toFixed(2)}</span>
+                <div class="d-flex justify-content-between align-items-start small mb-1" style="font-size: 0.85rem;">
+                    <span class="text-truncate pe-2" style="max-width: 75%;">${item.cantidad}x ${item.nombre}</span>
+                    <span class="fw-bold">$${(item.precio * item.cantidad).toFixed(2)}</span>
                 </div>`;
         });
 
         return `
-            <div class="p-3 text-start rounded-4" style="background-color: #ffffff; border: 1px solid #efe3d0; color: #3d342e;">
-                <div class="text-center mb-3 border-bottom pb-2" style="border-color: #efe3d0 !important;">
-                    <h3 class="fw-bold m-0" style="font-family: 'Playfair Display', serif; color: #3d342e;">🥐 Paris Gourmet</h3>
-                    <small class="text-secondary d-block mt-1" style="font-size: 0.8rem; line-height: 1.3;">${direccionPanaderia}</small>
-                </div>
-
-                <div class="mb-3 border-bottom pb-2 text-secondary" style="font-size: 0.85rem; border-color: #efe3d0 !important;">
-                    <p class="mb-1"><span class="fw-bold" style="color: #3d342e;">Fecha/Hora:</span> ${fechaHoraHTML}</p>
-                    <p class="mb-1"><span class="fw-bold" style="color: #3d342e;">Atendido por:</span> ${nombreVendedor}</p>
-                    <p class="mb-0"><span class="fw-bold" style="color: #3d342e;">Método Pago:</span> ${metodoPago}</p>
-                </div>
-
-                <div class="mb-3 border-bottom pb-2" style="border-color: #efe3d0 !important;">
-                    <span class="text-uppercase small fw-bold d-block mb-2" style="font-size: 0.75rem; color: #bda286; letter-spacing: 0.5px;">Detalle de Compra</span>
-                    ${articulosHTML}
-                </div>
-
-                <div class="mb-2 border-bottom pb-2 text-secondary" style="font-size: 0.9rem; border-color: #efe3d0 !important;">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span>Subtotal:</span>
-                        <span class="fw-semibold text-dark">$${subtotal.toFixed(2)}</span>
+            <div class="card border-0 mx-auto w-100" style="max-width: 380px;">
+                <div class="card-body p-4 bg-white text-dark font-monospace text-start">
+                    <div class="text-center mb-4">
+                        <h3 class="fw-bold m-0 text-dark" style="font-family: 'Playfair Display', serif;">🥐 Paris Gourmet</h3>
+                        <p class="small text-muted mb-2" style="font-family: 'Poppins', sans-serif;">El arte de la panadería</p>
+                        <div class="border-bottom border-secondary border-dashed opacity-50 my-3"></div>
+                        <div class="small text-secondary lh-sm" style="font-size: 0.75rem;">
+                            ${direccionPanaderia}<br>
+                            RFC: PAG-260529-A10
+                        </div>
                     </div>
-                    <div class="d-flex justify-content-between mb-1">
-                        <span>IVA (16.00%):</span>
-                        <span class="fw-semibold text-dark">$${iva.toFixed(2)}</span>
+                    <div class="small text-secondary mb-3 lh-base" style="font-size: 0.8rem;">
+                        <div class="d-flex justify-content-between">
+                            <span><strong>FECHA:</strong> ${ahora.toLocaleDateString('es-MX')}</span>
+                            <span><strong>HORA:</strong> ${ahora.toLocaleTimeString('es-MX', {hour: '2-digit', minute:'2-digit'})}</span>
+                        </div>
+                        <div><strong>TICKET №:</strong> ${String(Math.floor(Math.random() * 999999)).padStart(6, '0')}</div>
+                        <div><strong>ATENDIDO POR:</strong> ${nombreVendedor}</div>
+                        <div><strong>MÉTODO PAGO:</strong> ${metodoPago}</div>
+                        
+                        <div class="text-dark border border-dark p-1 mt-2 bg-light fw-bold text-center" style="font-size: 0.75rem;">
+                            👤 CLIENTE: ${clienteAsociadoNombre}
+                        </div>
                     </div>
-                    <div class="d-flex justify-content-between fw-bold text-dark fs-5 mt-2 pt-2 border-top" style="border-color: #efe3d0 !important;">
-                        <span style="font-family: 'Playfair Display', serif;">TOTAL NETO:</span>
-                        <span class="text-success">$${totalMontoVenta.toFixed(2)}</span>
+                    <div class="border-bottom border-secondary border-dashed opacity-50 my-3"></div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between fw-bold small text-uppercase mb-2" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                            <span>Descripción / Cant.</span>
+                            <span>Total</span>
+                        </div>
+                        ${articulosHTML}
                     </div>
-                </div>
-
-                ${desgloseEfectivoHTML}
-
-                <div class="text-center mt-3 pt-2">
-                    <p class="small text-secondary mb-0" style="font-size: 0.8rem; font-style: italic;">¡Gracias por su preferencia! 🥖</p>
+                    <div class="border-bottom border-secondary border-dashed opacity-50 my-3"></div>
+                    <div class="small mb-4 lh-lg" style="font-size: 0.85rem;">
+                        <div class="d-flex justify-content-between text-secondary">
+                            <span>Subtotal:</span>
+                            <span>$${subtotal.toFixed(2)}</span>
+                        </div>
+                        <div class="d-flex justify-content-between text-secondary">
+                            <span>IVA (16.00%):</span>
+                            <span>$${iva.toFixed(2)}</span>
+                        </div>
+                        <div class="d-flex justify-content-between fw-bold border-top border-bottom border-dark py-2 my-2 fs-5 text-dark">
+                            <span>TOTAL:</span>
+                            <span>$${totalMontoVenta.toFixed(2)}</span>
+                        </div>
+                        ${desgloseEfectivoHTML}
+                    </div>
+                    <div class="text-center mt-4">
+                        <div class="border-bottom border-secondary border-dashed opacity-50 mb-3"></div>
+                        <p class="fst-italic m-0 text-secondary" style="font-family: 'Poppins', sans-serif; font-size: 0.8rem;">
+                            ¡Gracias por su preferencia! 🥖
+                        </p>
+                    </div>
                 </div>
             </div>`;
     }
@@ -354,15 +493,13 @@
                     const cambio = efectivoRecibido - total;
 
                     const desgloseEfectivoHTML = `
-                        <div class="text-secondary" style="font-size: 0.9rem;">
-                            <div class="d-flex justify-content-between mb-1">
-                                <span>Efectivo Entregado:</span>
-                                <span class="fw-semibold text-dark">$${efectivoRecibido.toFixed(2)}</span>
-                            </div>
-                            <div class="d-flex justify-content-between fw-bold text-dark mb-0">
-                                <span>Cambio Entregado:</span>
-                                <span style="color: #bda286;">$${cambio.toFixed(2)}</span>
-                            </div>
+                        <div class="d-flex justify-content-between text-secondary mt-2">
+                            <span>Efectivo Entregado:</span>
+                            <span>$${efectivoRecibido.toFixed(2)}</span>
+                        </div>
+                        <div class="d-flex justify-content-between fw-bold text-danger">
+                            <span>Su Cambio:</span>
+                            <span>$${cambio.toFixed(2)}</span>
                         </div>`;
 
                     Swal.fire({
@@ -372,7 +509,7 @@
                         confirmButtonColor: '#3d342e',
                         confirmButtonText: 'Finalizar y Limpiar Caja'
                     }).then(() => {
-                        finalizarOrdenVenta();
+                        comunicarServidorCompra();
                     });
                 }
             }
@@ -398,9 +535,14 @@
 
         setTimeout(() => {
             const desgloseTarjetaHTML = `
-                <div class="text-secondary" style="font-size: 0.85rem;">
-                    <p class="mb-1"><span class="fw-bold" style="color: #3d342e;">Banco Emisor:</span> ${banco}</p>
-                    <p class="mb-0"><span class="fw-bold" style="color: #3d342e;">Cuenta Retenida:</span> **** **** **** ${terminacion}</p>
+                <div class="border-top border-secondary border-dashed opacity-50 my-2"></div>
+                <div class="d-flex justify-content-between text-secondary mt-2" style="font-size: 0.8rem;">
+                    <span>Banco Emisor:</span>
+                    <span class="fw-bold text-dark">${banco}</span>
+                </div>
+                <div class="d-flex justify-content-between text-secondary" style="font-size: 0.8rem;">
+                    <span>Cuenta Retenida:</span>
+                    <span class="fw-bold text-dark">**** **** **** ${terminacion}</span>
                 </div>`;
 
             Swal.fire({
@@ -411,13 +553,38 @@
                 confirmButtonText: 'Finalizar y Limpiar Caja'
             }).then(() => {
                 document.getElementById('formTarjeta').reset();
-                finalizarOrdenVenta();
+                comunicarServidorCompra();
             });
         }, 2000);
     }
 
-    function finalizarOrdenVenta() {
+    // 🟢 LLAMADA CORREGIDA A LA NUEVA RUTA DE AUTOINCREMENTO API
+    function comunicarServidorCompra() {
+        if (clienteAsociadoId) {
+            fetch(`/api-pos/clientes/${clienteAsociadoId}/incrementar`, {
+                method: "POST",
+                headers: {
+                    "X-CSRF-TOKEN": "{{ csrf_token() }}",
+                    "Content-Type": "application/json"
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                console.log("Historial actualizado en la DB para ID:", clienteAsociadoId);
+                finalOrdenVenta();
+            })
+            .catch(err => {
+                console.error("Error actualizando DB al cerrar venta: ", err);
+                finalOrdenVenta();
+            });
+        } else {
+            finalOrdenVenta();
+        }
+    }
+
+    function finalOrdenVenta() {
         localStorage.removeItem('ticket_pos');
+        resetearUICliente();
         renderizarTicket();
     }
 </script>

@@ -8,7 +8,6 @@
             <h2 class="fw-bold display-6 mb-1 text-dark" style="font-family: 'Playfair Display', serif; color: #3d342e !important;">
                 👤 Clientes Frecuentes
             </h2>
-            <p class="text-secondary mb-0">Programa de lealtad y registro de comensales exclusivos de Paris Gourmet.</p>
         </div>
         <div>
             <a href="{{ route('clientes.create') }}" class="btn text-white rounded-pill fw-bold px-4 py-2 shadow-sm" style="background-color: #3d342e;">

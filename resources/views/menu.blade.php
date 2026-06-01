@@ -1,13 +1,12 @@
 @extends('layouts.panaderia')
 
 @section('content')
-<div class="container-fluid py-4 min-vh-100" style="background-color: #fdfbf7;">
+<div class="container-fluid py-2 min-vh-100" style="background-color: #fdfbf7;">
     <div class="row">
         <div class="col-12">
 
             <div class="text-center mb-5">
                 <h1 class="display-4 fw-bold text-dark" style="font-family: 'Playfair Display', serif; color: #3d342e !important;">Menú Paris Gourmet</h1>
-                <p class="text-secondary fs-5 fw-light">Calidad artesanal en cada pieza</p>
                 <div class="mx-auto mt-3 rounded-pill" style="width: 60px; height: 5px; background-color: #bda286;"></div>
             </div>
 
